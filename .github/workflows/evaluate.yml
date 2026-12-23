@@ -1,0 +1,50 @@
+# Runs the real app and scores the committed model on GitHub's servers.
+name: Evaluate model
+on:
+  push:
+    branches: [upgrade]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-train.txt
+
+      - name: Smoke test the real app
+        run: |
+          gunicorn --bind 127.0.0.1:5000 --timeout 120 "app:create_app()" &
+          curl --fail --silent --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:5000/health
+          for image in samples/*.jpg; do
+            echo "== $image"
+            curl --fail --silent -F "image=@$image" http://127.0.0.1:5000/ | grep -o '<figcaption>.*</figcaption>'
+          done
+
+      - name: Download Flickr8k (research use)
+        run: |
+          base=https://github.com/jbrownlee/Datasets/releases/download/Flickr8k
+          curl --fail --location --silent --remote-name "$base/Flickr8k_Dataset.zip"
+          curl --fail --location --silent --remote-name "$base/Flickr8k_text.zip"
+          unzip -q Flickr8k_Dataset.zip -d data
+          unzip -q Flickr8k_text.zip -d data/Flickr8k_text
+
+      - name: Score on the test split
+        run: |
+          python -m training.evaluate --images data/Flicker8k_Dataset --text data/Flickr8k_text
+          {
+            echo '### Flickr8k test scores'
+            echo '```json'
+            python -c "import json; print(json.dumps(json.load(open('results.json'))['scores'], indent=2))"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: results.json

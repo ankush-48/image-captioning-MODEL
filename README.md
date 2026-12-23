@@ -1,166 +1,91 @@
 # Image Caption Generator
 
-**Turn an uploaded image into a natural-language description with a CNN–LSTM inference pipeline and a Flask web interface.**
-
-Built by [Ankush Yadav](https://github.com/ankush-48), this project connects computer vision and sequence generation in one upload-and-caption experience. DenseNet201 extracts visual features, a trained LSTM decoder predicts words, and Flask returns the caption alongside the uploaded image.
-
-[Explore the application code](APP.PY) · [View the interface](templates/index.html) · [Browse sample inputs](static/uploads)
-
-## Sample image gallery
-
-These seven images are **sample inputs already committed to the repository**. They are not interface screenshots or verified image–caption result pairs. Click an image to open the original.
+Upload a photo and get a one-sentence description. DenseNet201 extracts image features, an LSTM decoder writes the caption with beam search, and Flask serves the page.
 
 <p>
-<a href="static/uploads/1000268201_693b08cb0e.jpg"><img src="static/uploads/1000268201_693b08cb0e.jpg" alt="Repository sample input 1" width="260" /></a>
-<a href="static/uploads/10815824_2997e03d76.jpg"><img src="static/uploads/10815824_2997e03d76.jpg" alt="Repository sample input 2" width="260" /></a>
-<a href="static/uploads/27782020_4dab210360.jpg"><img src="static/uploads/27782020_4dab210360.jpg" alt="Repository sample input 3" width="260" /></a>
-<a href="static/uploads/42637986_135a9786a6.jpg"><img src="static/uploads/42637986_135a9786a6.jpg" alt="Repository sample input 4" width="260" /></a>
-<a href="static/uploads/51rayl0HnRL._UF8941000_QL80_.jpg"><img src="static/uploads/51rayl0HnRL._UF8941000_QL80_.jpg" alt="Repository sample input 5" width="260" /></a>
-<a href="static/uploads/download.jpg"><img src="static/uploads/download.jpg" alt="Repository sample input 6" width="260" /></a>
-<a href="static/uploads/download_1.jpg"><img src="static/uploads/download_1.jpg" alt="Repository sample input 7" width="260" /></a>
+<img src="samples/1000268201_693b08cb0e.jpg" alt="Sample input: Flickr8k image" width="200">
+<img src="samples/10815824_2997e03d76.jpg" alt="Sample input: Flickr8k image" width="200">
+<img src="samples/27782020_4dab210360.jpg" alt="Sample input: Flickr8k image" width="200">
+<img src="samples/42637986_135a9786a6.jpg" alt="Sample input: Flickr8k image" width="200">
 </p>
 
-To try an example locally, download one of these images and select it in the running application's upload form.
+These are sample inputs, not verified results.
 
-## What the application does
+## Run it
 
-- Accepts an image through a browser upload form.
-- Saves the upload using a sanitized filename.
-- Extracts visual features using DenseNet201.
-- Generates a caption word by word with a trained model and tokenizer.
-- Displays the returned caption with an image preview.
-- Shows a processing indicator while the form submits.
-
-This repository contains an **inference application**, rather than a model-training workflow. Potential uses include exploring image descriptions, visual search concepts and accessibility-related interfaces; this demo does not establish suitability for those uses.
-
-## How it works
-
-```mermaid
-flowchart LR
-    A["Browser image upload"] --> B["Flask: save image"]
-    B --> C["Resize to 224 × 224"]
-    C --> D["Scale pixels to 0–1"]
-    D --> E["DenseNet201 feature extractor"]
-    E --> F["LSTM decoder + tokenizer"]
-    F --> G["Caption and image preview"]
-```
-
-The feature extractor uses DenseNet201's penultimate layer. Decoding starts with `startseq`, pads the current token sequence to 34 positions and selects the highest-scoring predicted token at each step. Generation stops at `endseq`, an unmapped token or the configured iteration limit.
-
-The current implementation scales pixels by `255.0`. Any replacement model must use compatible feature extraction, preprocessing, vocabulary and sequence-length settings.
-
-## Technology
-
-| Layer | Implementation |
-| --- | --- |
-| Web server | Flask 2.3.3 |
-| Inference | TensorFlow 2.15.0 / Keras 2.15.0 |
-| Visual features | DenseNet201 |
-| Caption decoding | LSTM model with greedy token selection |
-| Image handling | Pillow 10.3.0 |
-| Numerical operations | NumPy 1.26.4 |
-| Interface | HTML, CSS, JavaScript and Jinja templates |
-
-The full dependency list is in [requirements.txt](requirements.txt).
-
-## Run locally
-
-Use a Python environment compatible with the pinned TensorFlow dependencies, such as Python 3.10.
-
-### 1. Clone the repository
+Needs Python 3.10 or 3.11.
 
 ```bash
 git clone https://github.com/ankush-48/image-captioning-MODEL.git
 cd image-captioning-MODEL
 python -m venv .venv
+source .venv/bin/activate      # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python app.py                  # http://127.0.0.1:5000
 ```
 
-Activate the environment:
-
-**Windows PowerShell**
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-**macOS / Linux**
+DenseNet201 weights download on the first start. With Docker:
 
 ```bash
-source .venv/bin/activate
+docker build -t captioner .
+docker run -p 127.0.0.1:5000:5000 captioner
 ```
 
-### 2. Install dependencies
+## How it works
+
+```mermaid
+flowchart LR
+    A[Upload] --> B[Validate in memory] --> C[DenseNet201] --> D[LSTM + beam search] --> E[Caption]
+```
+
+| Setting | Committed model |
+| --- | --- |
+| Vocabulary | 8,485 entries |
+| Caption length | 34 tokens |
+| Image input | 224 x 224, pixels / 255 |
+| Image features | One pooled 1920-value vector |
+| Decoding | Beam search, width 3 |
+
+## Security
+
+- Only real JPEG and PNG files are accepted, up to 5 MB and 25 megapixels.
+- Uploads stay in memory and are never written to disk.
+- The tokenizer pickle is read with an allow-list, so it cannot run arbitrary code.
+- Debug mode is off, and responses carry a content security policy.
+- There is no authentication or rate limiting. Add both before exposing this publicly.
+
+## Train and evaluate
+
+The scripts use Flickr8k's official train, dev and test splits and build the vocabulary from training captions only. The new decoder attends over 49 image regions and masks padding. Get the Flickr8k images and text files (research use), then:
 
 ```bash
-python -m pip install -r requirements.txt
+pip install -r requirements-train.txt
+python -m training.train --images data/Flicker8k_Dataset --text data/Flickr8k_text
+python -m training.evaluate --images data/Flicker8k_Dataset --text data/Flickr8k_text --model-dir artifacts
+MODEL_DIR=artifacts python app.py
 ```
 
-### 3. Check the inference assets
+On native Windows, TensorFlow 2.15 does not use the GPU. Use WSL2 or a Linux machine.
 
-The application expects these files in the working directory:
+## Results and limitations
 
-- `cnn_lstm_final.h5` — trained caption-generation model.
-- `cnn_tokenizer.pkl` — matching tokenizer.
+- **No accuracy scores yet.** The committed model has not been evaluated, and its original training code is not in this repository.
+- The training scripts above have not been run yet and did not produce the committed model.
+- The committed model's vocabulary appears to come from all 40,455 Flickr8k captions, including test captions, so evaluating it on the test split would be slightly optimistic.
+- Flickr8k is small. Expect generic or wrong captions, especially for images unlike its people, dogs and outdoor scenes.
 
-Both paths appear in the repository. Confirm that your checkout contains the actual usable artifacts, and that the model and tokenizer are compatible. Load pickle files only from a trusted source. DenseNet201 may download its pretrained weights on first startup.
-
-### 4. Start the application
-
-From the repository root:
+## Tests
 
 ```bash
-python APP.PY
+pip install -r requirements-test.txt
+python -m pytest
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000), choose an image and select **Generate Caption**.
-
-The entry point is named **`APP.PY`**; use that casing on case-sensitive systems.
-
-## Repository structure
+## Layout
 
 ```text
-image-captioning-MODEL/
-├── APP.PY                  # Flask routes and inference pipeline
-├── cnn_lstm_final.h5        # Captioning-model artifact
-├── cnn_tokenizer.pkl        # Tokenizer artifact
-├── requirements.txt        # Pinned Python dependencies
-├── templates/
-│   └── index.html          # Upload form and result presentation
-├── static/
-│   └── uploads/            # Committed samples and saved uploads
-└── README.md
+app.py          web routes and security headers
+captioner/      model loading, decoding, upload validation, vocabulary
+training/       data preparation, training, evaluation
+tests/          unit and web tests
 ```
-
-## Troubleshooting
-
-| Symptom | What to check |
-| --- | --- |
-| “Model not loaded” | Inspect the startup log; check the model, tokenizer and working directory. |
-| Error loading an H5 model | Check artifact integrity and compatibility with the pinned TensorFlow/Keras versions. |
-| Error processing an image | Try a valid JPEG or PNG and inspect the feature-extraction log. |
-| Upload cannot be saved | Ensure `static/uploads` exists and is writable. |
-| First launch takes longer | DenseNet201 may need to download pretrained weights. |
-| Caption is generic or inaccurate | Model quality, vocabulary and preprocessing affect results; the application also has a generic empty-output fallback. |
-
-## Current scope and limitations
-
-- Caption accuracy, BLEU/METEOR scores and inference latency are not established by this README.
-- The sample gallery does not prove that particular captions were generated for those images.
-- Generation runs synchronously within the upload request; there is no background inference queue.
-- The application saves uploads locally without automatic cleanup.
-- The server starts in Flask debug mode for local development. Public deployment would require production configuration, server-side upload validation, size limits and storage controls.
-- Some decorative image references in the HTML template do not have matching committed assets.
-
-## Next improvements
-
-- Capture reproducible image–caption pairs and application screenshots.
-- Add an evaluation workflow with a documented dataset and caption-quality metrics.
-- Add upload validation, request limits and temporary-file cleanup.
-- Test preprocessing compatibility and model-loading failures.
-- Prepare a production serving configuration and measure inference latency.
-
-## Author
-
-**Ankush Yadav** · [GitHub](https://github.com/ankush-48)
-
-For the implementation details, start with [APP.PY](APP.PY).

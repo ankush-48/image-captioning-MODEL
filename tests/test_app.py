@@ -64,3 +64,10 @@ def test_empty_caption_is_not_invented():
 
 def test_health():
     assert client().get("/health").status_code == 200
+
+
+def test_rate_limit():
+    c = client()
+    codes = [post(c, image_bytes()).status_code for _ in range(21)]
+    assert codes[:20] == [200] * 20
+    assert codes[20] == 429

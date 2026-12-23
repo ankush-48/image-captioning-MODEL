@@ -52,7 +52,8 @@ flowchart LR
 - Uploads stay in memory and are never written to disk.
 - The tokenizer pickle is read with an allow-list, so it cannot run arbitrary code.
 - Debug mode is off, and responses carry a content security policy.
-- There is no authentication or rate limiting. Add both before exposing this publicly.
+- Each client address is limited to 20 captions a minute, counted per server process.
+- There is no authentication. Behind a reverse proxy, configure trusted proxy headers, or all visitors share one limit.
 
 ## Train and evaluate
 

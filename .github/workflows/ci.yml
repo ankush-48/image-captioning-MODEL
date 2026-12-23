@@ -13,3 +13,12 @@ jobs:
           cache: pip
       - run: pip install -r requirements-test.txt
       - run: python -m pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t captioner .
+      - run: docker run -d -p 127.0.0.1:5000:5000 captioner
+      - run: curl --fail --silent --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:5000/health

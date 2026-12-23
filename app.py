@@ -4,6 +4,7 @@ import os
 
 from flask import Flask, render_template, request
 
+from captioner.ratelimit import RateLimiter
 from captioner.uploads import MAX_BYTES, InvalidImage, preview_data_uri, read_image
 
 log = logging.getLogger(__name__)
@@ -35,6 +36,8 @@ def create_app(captioner=None):
     app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES + 64 * 1024
     model = captioner if captioner is not None else load_captioner()
 
+    limiter = RateLimiter()
+
     def page(status=200, **context):
         return render_template("index.html", **context), status
 
@@ -44,6 +47,8 @@ def create_app(captioner=None):
 
     @app.post("/")
     def caption():
+        if not limiter.allow(request.remote_addr):
+            return page(429, error="Too many requests. Wait a minute and try again.")
         upload = request.files.get("image")
         try:
             image = read_image(upload.read() if upload else b"")

@@ -2,7 +2,8 @@
 name: Evaluate model
 on:
   push:
-    branches: [upgrade]
+    branches: [upgrade, main]
+    paths: [app.py, "captioner/**", "training/**", "requirements*.txt", "*.h5", "*.pkl", .github/workflows/evaluate.yml]
 permissions:
   contents: read
 jobs:
@@ -23,7 +24,9 @@ jobs:
           curl --fail --silent --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:5000/health
           for image in samples/*.jpg; do
             echo "== $image"
-            curl --fail --silent -F "image=@$image" http://127.0.0.1:5000/ | grep -o '<figcaption>.*</figcaption>'
+            caption=$(curl --fail --silent -F "image=@$image" http://127.0.0.1:5000/ | grep -o '<figcaption>.*</figcaption>' | sed 's/<[^>]*>//g')
+            test -n "$caption"
+            echo "::notice title=$image::$caption"
           done
 
       - name: Download Flickr8k (research use)
@@ -37,6 +40,7 @@ jobs:
       - name: Score on the test split
         run: |
           python -m training.evaluate --images data/Flicker8k_Dataset --text data/Flickr8k_text
+          python -c "import json; s=json.load(open('results.json'))['scores']; print('::notice title=Scores::' + ' '.join(f'{k}={v:.3f}' for k, v in s.items()))"
           {
             echo '### Flickr8k test scores'
             echo '```json'

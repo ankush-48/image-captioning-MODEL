@@ -2,14 +2,16 @@
 
 Upload a photo and get a one-sentence description. DenseNet201 extracts image features, an LSTM decoder writes the caption with beam search, and Flask serves the page.
 
-<p>
-<img src="samples/1000268201_693b08cb0e.jpg" alt="Sample input: Flickr8k image" width="200">
-<img src="samples/10815824_2997e03d76.jpg" alt="Sample input: Flickr8k image" width="200">
-<img src="samples/27782020_4dab210360.jpg" alt="Sample input: Flickr8k image" width="200">
-<img src="samples/42637986_135a9786a6.jpg" alt="Sample input: Flickr8k image" width="200">
-</p>
+## Sample output
 
-These are sample inputs, not verified results.
+Captions produced by the committed model. They show its weaknesses well.
+
+| Image | Model caption | What the image shows |
+| --- | --- | --- |
+| <img src="samples/1000268201_693b08cb0e.jpg" alt="one small child climbing steps to a wooden hut" width="180"> | two children are sitting on the sidewalk | Wrong: one small child climbing steps to a wooden hut |
+| <img src="samples/10815824_2997e03d76.jpg" alt="a girl leading a horse beside a fire" width="180"> | group of people are playing in the grass | Mostly wrong: a girl leading a horse beside a fire |
+| <img src="samples/27782020_4dab210360.jpg" alt="people walking past a painted puppet-theatre cart" width="180"> | man in black jacket is sitting on the street | Wrong: people walking past a painted puppet-theatre cart |
+| <img src="samples/42637986_135a9786a6.jpg" alt="two people sitting on a pier" width="180"> | man is sitting on the beach | Partly right: two people sitting on a pier |
 
 ## Run it
 
@@ -70,10 +72,18 @@ On native Windows, TensorFlow 2.15 does not use the GPU. Use WSL2 or a Linux mac
 
 ## Results and limitations
 
-- **No accuracy scores yet.** The committed model has not been evaluated, and its original training code is not in this repository.
-- The training scripts above have not been run yet and did not produce the committed model.
-- The committed model's vocabulary appears to come from all 40,455 Flickr8k captions, including test captions, so evaluating it on the test split would be slightly optimistic.
-- Flickr8k is small. Expect generic or wrong captions, especially for images unlike its people, dogs and outdoor scenes.
+Measured on the 1,000 images of Flickr8k's official test split, beam width 3:
+
+| BLEU-1 | BLEU-2 | BLEU-3 | BLEU-4 | METEOR |
+| --- | --- | --- | --- | --- |
+| 0.529 | 0.340 | 0.214 | 0.129 | 0.301 |
+
+[The evaluation workflow](.github/workflows/evaluate.yml) reproduces these on GitHub Actions.
+
+- **Accuracy is modest.** Captions often get the count, action or setting wrong.
+- The scores are likely slightly optimistic: the model's vocabulary appears to come from all 40,455 Flickr8k captions, including test captions.
+- The committed model's original training code is not in this repository.
+- The training scripts above (attention decoder, training-only vocabulary) have not been run yet and did not produce these results.
 
 ## Tests
 

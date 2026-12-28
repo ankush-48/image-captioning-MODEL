@@ -1,0 +1,41 @@
+# Converts the committed model to ONNX and publishes the in-browser demo to GitHub Pages.
+name: Publish browser demo
+on:
+  push:
+    branches: [main]
+    paths: ["demo/**", "captioner/**", "*.h5", "*.pkl", .github/workflows/demo.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt tf2onnx==1.16.1 onnx==1.16.2 onnxruntime==1.19.2
+      - name: Export the model and compare with Keras
+        run: python -m demo.export site parity
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check the browser code against Python
+        run: |
+          npm install --no-save onnxruntime-web@1.20.1
+          node demo/check.mjs site parity
+          cp node_modules/onnxruntime-web/dist/ort.wasm.min.mjs node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm} site/vendor/
+      - name: Publish to the gh-pages branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd site
+          touch .nojekyll
+          du -sh .
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Publish browser demo"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

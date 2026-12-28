@@ -51,7 +51,8 @@ async function run(blob) {
   busy = true;
   input.disabled = true;
   try {
-    const bitmap = await createImageBitmap(blob);
+    // Ignore colour profiles, as Pillow does, so the model sees the same pixels.
+    const bitmap = await createImageBitmap(blob, { colorSpaceConversion: "none" });
     if (bitmap.width * bitmap.height > 25_000_000) throw new Error("The image has too many pixels.");
     const canvas = document.createElement("canvas");
     canvas.width = bitmap.width;

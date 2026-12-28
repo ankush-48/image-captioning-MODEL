@@ -2,6 +2,8 @@
 
 Upload a photo and get a one-sentence description. DenseNet201 extracts image features, an LSTM decoder writes the caption with beam search, and Flask serves the page.
 
+**[Try it in your browser](https://ankush-48.github.io/image-captioning-MODEL/)**. The model is converted to ONNX and runs on your device, so photos are not uploaded. The first caption downloads about 46 MB.
+
 ## Sample output
 
 Captions produced by the committed model. They show its weaknesses well.

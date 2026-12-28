@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Image Caption Generator: live demo</title>
+  <meta name="description" content="DenseNet201 and an LSTM decoder writing image captions in your browser.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>Image Caption Generator</h1>
+    <p class="lead">Pick a photo and the model writes a one-sentence description. It runs in your browser, so the photo is never uploaded.</p>
+
+    <label for="image">JPEG or PNG, up to 5 MB</label>
+    <input type="file" id="image" accept="image/jpeg,image/png">
+    <p class="lead small">Or try a sample:</p>
+    <div id="samples" class="samples"></div>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <figure class="result" hidden>
+      <img id="preview" alt="Selected image">
+      <figcaption id="caption"></figcaption>
+    </figure>
+  </main>
+  <footer>
+    A small model trained on Flickr8k, so captions are often wrong (test BLEU-4 0.129, METEOR 0.301).
+    The first caption downloads the model.
+    <a href="https://github.com/ankush-48/image-captioning-MODEL">Source code</a>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
